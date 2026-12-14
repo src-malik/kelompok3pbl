@@ -345,15 +345,12 @@ void sendCloudReading(const String &payload) {
   int httpCode = http.POST(payload);
 
   if (httpCode >= 200 && httpCode < 300) {
-    Serial.printf("[CLOUD] Data berhasil dikirim ke Vercel (HTTP %d).
-", httpCode);
+    Serial.printf("[CLOUD] Data berhasil dikirim ke Vercel (HTTP %d).\n", httpCode);
   } else if (httpCode > 0) {
-    Serial.printf("[CLOUD] Vercel menolak data (HTTP %d): %s
-", httpCode,
+    Serial.printf("[CLOUD] Vercel menolak data (HTTP %d): %s\n", httpCode,
                   http.getString().c_str());
   } else {
-    Serial.printf("[CLOUD] Gagal mengirim: %s
-", http.errorToString(httpCode).c_str());
+    Serial.printf("[CLOUD] Gagal mengirim: %s\n", http.errorToString(httpCode).c_str());
   }
 
   http.end();
