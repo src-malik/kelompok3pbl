@@ -1,16 +1,5 @@
-// Konfigurasi default Gateway ESP32 lokal (Wi-Fi "dp")
-const DEFAULT_GATEWAY_HOST = "172.20.10.2";
-const GATEWAY_POLL_MS = 2000;
-
-// Opsional: Isi konfigurasi dari Firebase Console jika ingin memakai Firebase.
-const firebaseConfig = {
-  apiKey: "ISI_API_KEY",
-  authDomain: "ISI_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://ISI_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "ISI_PROJECT_ID",
-  appId: "ISI_APP_ID"
-};
-const FIREBASE_CONFIGURED = !Object.values(firebaseConfig).some(v => String(v).startsWith("ISI_"));
+// Pengambilan data melalui backend cloud Vercel.
+const GATEWAY_POLL_MS = 15000;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = id => document.getElementById(id);
 
@@ -20,7 +9,6 @@ const state = {
   simulation: false,
   simulationTimer: null,
   gatewayTimer: null,
-  gatewayHost: DEFAULT_GATEWAY_HOST,
   gatewayBusy: false,
   seqTimestamps: new Map(),
   connected: false,
@@ -36,14 +24,6 @@ const fmt = value => Number.isFinite(Number(value)) ? Number(value).toFixed(1) :
 const setText = (element, text) => {
   if (element && element.textContent !== text) element.textContent = text;
 };
-
-const cleanHost = value => {
-  const raw = String(value || "").trim().replace(/\/+$/, "");
-  if (!raw || raw === "192.168.100.103") return DEFAULT_GATEWAY_HOST;
-  return raw;
-};
-
-const gatewayUrlFor = host => /^https?:\/\//i.test(host) ? host : `http://${host}`;
 
 const timestampMs = value => {
   const n = Number(value);
@@ -462,11 +442,11 @@ if ($("simulate-button")) {
       state.simulationTimer = null;
       setText(
         $("source-label"),
-        FIREBASE_CONFIGURED ? "Firebase Realtime Database" : `Gateway lokal (${state.gatewayHost})`
+        "Vercel Cloud API"
       );
       if (state.liveHistory) setHistory(state.liveHistory);
       if (state.liveLatest) acceptLatest(state.liveLatest);
-      if (!FIREBASE_CONFIGURED) pollGateway();
+      pollGateway();
     }
   });
 }
@@ -558,7 +538,7 @@ async function pollGateway() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3500);
   try {
-    const response = await fetch(`${gatewayUrlFor(state.gatewayHost)}/api/data`, {
+    const response = await fetch("/api/data", {
       cache: "no-store",
       signal: controller.signal
     });
@@ -568,11 +548,11 @@ async function pollGateway() {
     setText($("gateway-state"), "Terhubung");
     setChipState($("gateway-dot"), "online");
 
-    const hostLabel = payload.ip || state.gatewayHost;
+    const hostLabel = "Vercel Cloud API";
     if (!state.simulation) {
       setText(
         $("source-label"),
-        payload.hasData ? `Gateway lokal (${hostLabel})` : `Gateway lokal (${hostLabel}) · Menunggu LoRa`
+        payload.hasData ? hostLabel : `${hostLabel} · Menunggu data`
       );
     }
 
@@ -591,7 +571,7 @@ async function pollGateway() {
     console.warn("Gateway poll error:", error);
     if (!state.simulation) {
       const reason = error?.name === "AbortError" ? " (timeout)" : "";
-      setText($("source-label"), `Gagal terhubung ke ${state.gatewayHost}${reason}`);
+      setText($("source-label"), `Gagal mengakses Cloud API Vercel${reason}`);
     }
   } finally {
     clearTimeout(timeout);
@@ -600,47 +580,9 @@ async function pollGateway() {
 }
 
 function initGatewayConnection() {
-  const params = new URLSearchParams(window.location.search);
-  const saved = (() => {
-    try {
-      return localStorage.getItem("ews_gateway_host");
-    } catch {
-      return null;
-    }
-  })();
-
-  state.gatewayHost = cleanHost(params.get("gateway") || params.get("ip") || saved || DEFAULT_GATEWAY_HOST);
-  try {
-    localStorage.setItem("ews_gateway_host", state.gatewayHost);
-  } catch { }
-
-  const input = $("gateway-ip-input");
-  const form = $("gateway-form");
-  if (input) input.value = state.gatewayHost;
-
-  if (form && input) {
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      state.gatewayHost = cleanHost(input.value);
-      input.value = state.gatewayHost;
-      try {
-        localStorage.setItem("ews_gateway_host", state.gatewayHost);
-      } catch (error) {
-        console.warn("LocalStorage unavailable:", error);
-      }
-      state.seqTimestamps.clear();
-      setText($("gateway-state"), "Menghubungkan");
-      setChipState($("gateway-dot"), "connecting");
-      if (!state.simulation) {
-        setText($("source-label"), `Menghubungkan ke ${state.gatewayHost}...`);
-      }
-      pollGateway();
-    });
-  }
-
   setText($("gateway-state"), "Menghubungkan");
   setChipState($("gateway-dot"), "connecting");
-  setText($("source-label"), `Menghubungkan ke ${state.gatewayHost}...`);
+  setText($("source-label"), "Menghubungkan ke backend cloud Vercel...");
   pollGateway();
   state.gatewayTimer = setInterval(pollGateway, GATEWAY_POLL_MS);
 }
@@ -649,45 +591,4 @@ initChartWhenReady();
 initNavigation();
 setInterval(updateDeviceStatus, 1000);
 
-if (!FIREBASE_CONFIGURED) {
-  initGatewayConnection();
-} else {
-  const gatewayForm = $("gateway-form");
-  if (gatewayForm) gatewayForm.classList.add("hidden");
-  import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js")
-    .then(async appSdk => {
-      const dbSdk = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js");
-      const app = appSdk.initializeApp(firebaseConfig);
-      const db = dbSdk.getDatabase(app);
-      setText($("gateway-state"), "Menghubungkan");
-      setChipState($("gateway-dot"), "connecting");
-      dbSdk.onValue(dbSdk.ref(db, ".info/connected"), snap => {
-        state.connected = snap.val() === true;
-        setText($("gateway-state"), state.connected ? "Terhubung" : "Terputus");
-        setChipState($("gateway-dot"), state.connected ? "online" : "offline");
-      });
-      dbSdk.onValue(
-        dbSdk.ref(db, "ews_hilir/latest"),
-        snap => {
-          state.liveLatest = snap.val();
-          if (!state.simulation) acceptLatest(state.liveLatest);
-        },
-        error => console.error("Firebase latest:", error)
-      );
-      dbSdk.onValue(
-        dbSdk.ref(db, "ews_hilir/history"),
-        snap => {
-          state.liveHistory = snap.val();
-          if (!state.simulation) setHistory(state.liveHistory);
-        },
-        error => console.error("Firebase history:", error)
-      );
-      setText($("source-label"), "Firebase Realtime Database");
-    })
-    .catch(error => {
-      console.error("Firebase initialization failed:", error);
-      setText($("gateway-state"), "Gagal memuat");
-      setChipState($("gateway-dot"), "error");
-      setText($("source-label"), "Firebase gagal. Aktifkan simulasi.");
-    });
-}
+initGatewayConnection();

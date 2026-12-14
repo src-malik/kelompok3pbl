@@ -55,7 +55,7 @@
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-brand">
-          <img class="brand-mark" src="LOGO.png" alt="Logo Ewarning Flood Early Warning System" width="1170"
+          <img class="brand-mark" src="LOGO.webp" alt="Logo Ewarning Flood Early Warning System" width="1170"
             height="1110" fetchpriority="high">
           <div class="brand-copy">
             <h1>Sistem Peringatan Dini Banjir</h1>
@@ -284,14 +284,7 @@
                 <dd id="device-detail" data-state="offline">Offline</dd>
               </div>
             </dl>
-            <form id="gateway-form" class="gateway-config">
-              <label for="gateway-ip-input">Alamat IP Gateway ESP32</label>
-              <div class="gateway-input-row">
-                <input id="gateway-ip-input" type="text" inputmode="url" value="172.20.10.2" placeholder="172.20.10.2"
-                  autocomplete="off">
-                <button class="btn btn-outline btn-compact" type="submit">Hubungkan</button>
-              </div>
-            </form>
+            <p class="alarm-note">Gateway ESP32 meneruskan data ke backend cloud Vercel melalui Wi-Fi.</p>
             <p class="alarm-note">Alarm suara perlu diaktifkan melalui tombol saat status bahaya.</p>
           </section>
         </div>
@@ -343,8 +336,7 @@
         </section>
       </main>
 
-      <footer class="page-footer">EWS Hilir Sungai <span aria-hidden="true">·</span> Data diperbarui melalui Gateway
-        ESP32 (Wi-Fi lokal)</footer>
+      <footer class="page-footer">EWS Hilir Sungai <span aria-hidden="true">·</span> Data diterima dari Gateway ESP32 melalui backend cloud Vercel</footer>
     </div>
   </div>
 
